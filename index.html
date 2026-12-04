@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>輕記帳 — 專屬 iPhone 自動記帳本</title>
+
+  <!-- iPhone PWA 原生全螢幕設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="輕記帳" />
+  <meta name="theme-color" content="#a77de0" id="meta-theme-color" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部固定導覽列 -->
+    <header class="top-bar">
+      <div class="top-bar-inner">
+        <div class="brand-group">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <h1 class="brand-title">輕記帳</h1>
+          <span id="mode-badge" class="mode-badge">展示模式</span>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-font-size" class="text-pill-btn" title="切換字體大小" aria-label="切換字體大小">大字</button>
+          <button id="btn-sync" class="icon-pill-btn" title="同步 Google Sheets" aria-label="同步 Google Sheets">
+            <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+            <span id="sync-badge" class="sync-pending-dot hidden"></span>
+          </button>
+          <button id="btn-theme" class="icon-pill-btn" title="切換深淺色主題" aria-label="切換深淺色主題">
+            <svg id="icon-theme-sun" class="icon-svg hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+            </svg>
+            <svg id="icon-theme-moon" class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 月份切換條（首頁與分析頁共用） -->
+      <div id="month-bar" class="month-bar">
+        <button id="btn-prev-month" class="month-nav-btn" aria-label="上個月">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <label class="month-picker-wrap">
+          <span id="month-label" class="month-label">2026年 11月</span>
+          <input id="month-input" type="month" class="month-native-input" aria-label="選擇月份" />
+        </label>
+        <button id="btn-next-month" class="month-nav-btn" aria-label="下個月">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主要內容滾動區 -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: 本月總覽與流水 ==================== -->
+      <section id="view-home" class="tab-view active" aria-label="本月總覽">
+        <!-- 月度英雄卡片 -->
+        <div class="hero-card">
+          <div class="hero-top-row">
+            <div>
+              <p class="hero-caption">本月總支出</p>
+              <div class="hero-amount-row">
+                <span class="currency-prefix">NT$</span>
+                <span id="home-total-expense" class="hero-amount">0</span>
+              </div>
+            </div>
+            <div class="hero-mini-stats">
+              <div class="mini-stat">
+                <span class="mini-label">日均花費</span>
+                <strong id="home-daily-avg" class="mini-value">NT$ 0</strong>
+              </div>
+              <div class="mini-stat">
+                <span class="mini-label">本月收入</span>
+                <strong id="home-total-income" class="mini-value income-val">NT$ 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- 預算進度條 -->
+          <div class="budget-box">
+            <div class="budget-header">
+              <span id="budget-status-text">月度預算進度</span>
+              <span id="budget-numbers" class="budget-numbers">NT$ 0 / 20,000</span>
+            </div>
+            <div class="progress-track">
+              <div id="budget-progress-fill" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- 自動入帳來源速覽 -->
+          <div class="source-pills">
+            <span class="source-pill"><span class="dot apple"></span>Apple Pay <strong id="count-apple">0</strong> 筆</span>
+            <span class="source-pill"><span class="dot line"></span>LINE Pay <strong id="count-line">0</strong> 筆</span>
+            <span class="source-pill"><span class="dot manual"></span>其他/手動 <strong id="count-other">0</strong> 筆</span>
+          </div>
+        </div>
+
+        <!-- 搜尋與支付方式快篩 -->
+        <div class="filter-section">
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="search-input" type="search" placeholder="搜尋商家、分類或備註..." autocomplete="off" />
+            <button id="btn-clear-search" class="clear-search-btn hidden" aria-label="清除搜尋">✕</button>
+          </div>
+
+          <div id="payment-filter-bar" class="chip-scroll">
+            <button class="filter-chip active" data-payment="ALL">全部</button>
+            <button class="filter-chip" data-payment="LINE Pay">LINE Pay</button>
+            <button class="filter-chip" data-payment="Apple Pay">Apple Pay</button>
+            <button class="filter-chip" data-payment="現金">現金</button>
+            <button class="filter-chip" data-payment="信用卡">信用卡</button>
+            <button class="filter-chip" data-payment="街口支付">街口支付</button>
+            <button class="filter-chip" data-payment="轉帳">轉帳</button>
+          </div>
+        </div>
+
+        <!-- 每日消費時間軸 -->
+        <div id="tx-list-container" class="tx-list-container"></div>
+      </section>
+
+      <!-- ==================== TAB 2: 月度消費習慣分析 ==================== -->
+      <section id="view-analytics" class="tab-view" aria-label="消費習慣分析">
+        <!-- 1. 近 6 個月消費趨勢 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">近 6 個月消費趨勢</h2>
+              <p class="card-subtitle">點擊長條可快速切換查看該月明細</p>
+            </div>
+            <span id="trend-avg-badge" class="soft-badge">月均 NT$ 0</span>
+          </div>
+          <div id="chart-monthly-trend" class="trend-chart-wrap"></div>
+        </div>
+
+        <!-- 2. 本月分類佔比（甜甜圈圖 + 明細展開） -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">消費分類結構</h2>
+              <p class="card-subtitle">點擊分類項目可展開該類消費紀錄</p>
+            </div>
+            <span id="cat-count-badge" class="soft-badge">0 個分類</span>
+          </div>
+          <div class="donut-layout">
+            <div id="chart-category-donut" class="donut-wrap"></div>
+            <div id="category-rank-list" class="category-rank-list"></div>
+          </div>
+        </div>
+
+        <!-- 3. 支付管道分佈 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">支付管道佔比</h2>
+              <p class="card-subtitle">Apple Pay、LINE Pay 與現金使用習慣</p>
+            </div>
+          </div>
+          <div id="payment-breakdown" class="payment-breakdown"></div>
+        </div>
+
+        <!-- 4. 消費習慣深度洞察 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">本月消費習慣洞察</h2>
+              <p class="card-subtitle">根據時段、星期與商家自動歸納</p>
+            </div>
+          </div>
+          <div id="habit-insights-grid" class="insights-grid"></div>
+        </div>
+
+        <!-- 5. 消費時段分佈 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">消費時段分佈</h2>
+              <p class="card-subtitle">看看你最容易在什麼時間花錢</p>
+            </div>
+          </div>
+          <div id="time-slot-bars" class="time-slot-bars"></div>
+        </div>
+
+        <!-- 6. 高頻商家 Top 5 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">最常光顧商家 Top 5</h2>
+              <p class="card-subtitle">本月累積花費最高的常去店家</p>
+            </div>
+          </div>
+          <div id="top-merchants-list" class="top-merchants-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: 設定與自動化中心 ==================== -->
+      <section id="view-settings" class="tab-view" aria-label="設定與同步">
+        <!-- 展示模式切換卡片 -->
+        <div class="card highlight-card">
+          <div class="setting-row">
+            <div>
+              <h2 class="card-title">展示模式（台灣範例資料）</h2>
+              <p class="card-subtitle">尚未串接 Google Sheets 前，可開啟範例資料預覽 3 個月的圖表效果</p>
+            </div>
+            <label class="ios-switch">
+              <input id="toggle-demo-mode" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Google Sheets 雲端串接 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Google Sheets 雲端同步</h2>
+              <p class="card-subtitle">填入你的 Google Apps Script 網頁應用程式網址與安全金鑰</p>
+            </div>
+          </div>
+
+          <div class="form-stack">
+            <label class="field-label">
+              <span>Apps Script Web App URL</span>
+              <input id="setting-api-url" type="url" class="text-input" placeholder="https://script.google.com/macros/s/.../exec" />
+            </label>
+            <label class="field-label">
+              <span>個人 API 安全金鑰（API_TOKEN）</span>
+              <input id="setting-api-token" type="password" class="text-input" placeholder="與 Code.gs 中的 API_TOKEN 相同" />
+            </label>
+            <div class="btn-row">
+              <button id="btn-save-api" class="btn btn-primary">儲存並測試連線</button>
+              <button id="btn-force-sync" class="btn btn-secondary">立即同步</button>
+            </div>
+            <p id="api-status-msg" class="helper-msg">尚未設定雲端網址，目前資料儲存在本機瀏覽器中。</p>
+          </div>
+        </div>
+
+        <!-- 月度預算設定 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">每月消費預算（NT$）</h2>
+              <p class="card-subtitle">用於總覽進度條與趨勢圖警戒線</p>
+            </div>
+          </div>
+          <div class="budget-edit-row">
+            <div class="input-with-prefix">
+              <span>NT$</span>
+              <input id="setting-budget" type="number" inputmode="numeric" min="1000" step="500" placeholder="20000" />
+            </div>
+            <button id="btn-save-budget" class="btn btn-primary">更新預算</button>
+          </div>
+        </div>
+
+        <!-- 自動分類關鍵字規則 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">自動分類關鍵字詞庫</h2>
+              <p class="card-subtitle">Apple Pay / LINE 訊息入帳時自動比對商家名稱</p>
+            </div>
+          </div>
+          <div class="rule-add-row">
+            <input id="rule-keyword-input" type="text" class="text-input" placeholder="商家關鍵字（如：全聯）" />
+            <select id="rule-category-select" class="select-input"></select>
+            <button id="btn-add-rule" class="btn btn-primary btn-compact">新增</button>
+          </div>
+          <div id="rules-list" class="rules-list"></div>
+        </div>
+
+        <!-- iPhone 捷徑與 LINE 自動化快速參數 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">iPhone 自動化串接參數</h2>
+              <p class="card-subtitle">設定 Apple Pay 捷徑、輕點背面 OCR 或 LINE Bot 時可直接複製</p>
+            </div>
+          </div>
+          <div class="automation-snippets">
+            <div class="snippet-box">
+              <div class="snippet-head">
+                <strong>1. Apple Pay 交易自動化（iOS 捷徑）</strong>
+                <button class="btn-mini copy-snippet-btn" data-target="snippet-apple">複製 JSON</button>
+              </div>
+              <pre id="snippet-apple" class="code-preview"></pre>
+            </div>
+            <div class="snippet-box">
+              <div class="snippet-head">
+                <strong>2. LINE Pay 輕點背面截屏 OCR（iOS 捷徑）</strong>
+                <button class="btn-mini copy-snippet-btn" data-target="snippet-ocr">複製 JSON</button>
+              </div>
+              <pre id="snippet-ocr" class="code-preview"></pre>
+            </div>
+            <p class="helper-msg">💡 LINE Bot 轉傳記帳：直接把上方 <code>Apps Script Web App URL</code> 貼到 LINE Developers 的 Webhook URL 即可，詳細步驟請參考專案內的 <code>SETUP_GUIDE.md</code>。</p>
+          </div>
+        </div>
+
+        <!-- 資料備份與匯出 -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">資料匯出與管理</h2>
+              <p class="card-subtitle">隨時匯出本月或全部消費紀錄備份</p>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-export-csv" class="btn btn-secondary">匯出 CSV（Excel）</button>
+            <button id="btn-export-json" class="btn btn-secondary">匯出 JSON 備份</button>
+          </div>
+          <div class="btn-row" style="margin-top: 10px;">
+            <button id="btn-clear-local" class="btn btn-danger-outline">清空本機紀錄</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- 底部導覽列 + 中央極速記帳按鈕 -->
+    <nav class="bottom-nav" aria-label="主導覽">
+      <button class="nav-item active" data-tab="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span>總覽</span>
+      </button>
+
+      <button class="nav-item" data-tab="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+        <span>分析</span>
+      </button>
+
+      <button id="btn-open-add" class="fab-add-btn" aria-label="新增一筆記帳">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+      </button>
+
+      <button id="btn-quick-line-paste" class="nav-item" title="貼上 LINE 訊息解析記帳">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8"/><path d="M8 14h5"/></svg>
+        <span>LINE貼上</span>
+      </button>
+
+      <button class="nav-item" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ==================== 記帳 / 編輯底部抽屜彈窗 ==================== -->
+  <div id="tx-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tx-modal-title">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <h2 id="tx-modal-title">記一筆</h2>
+        <div class="type-toggle">
+          <button type="button" class="type-btn active" data-type="支出">支出</button>
+          <button type="button" class="type-btn" data-type="收入">收入</button>
+        </div>
+        <button type="button" id="btn-close-tx-modal" class="close-x-btn" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 金額顯示框（支援算式） -->
+        <div class="amount-display-box">
+          <span class="amount-currency">NT$</span>
+          <input id="tx-amount-input" type="text" inputmode="decimal" class="amount-input" placeholder="0" autocomplete="off" />
+          <button type="button" id="btn-calc-toggle" class="calc-toggle-btn" title="展開快速數字鍵盤">⌨️</button>
+        </div>
+        <div id="calc-preview" class="calc-preview hidden"></div>
+
+        <!-- 快捷單手計算機鍵盤 -->
+        <div id="quick-keypad" class="quick-keypad">
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <button type="button" class="op-key" data-key="BACK">⌫</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" class="op-key" data-key="+">+</button>
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" class="op-key" data-key="-">−</button>
+          <button type="button" data-key="00">00</button>
+          <button type="button" data-key="0">0</button>
+          <button type="button" class="op-key" data-key="C">清除</button>
+          <button type="button" class="eq-key" data-key="=">=</button>
+        </div>
+
+        <!-- 商家 / 消費項目 -->
+        <div class="form-row-2">
+          <label class="field-label grow">
+            <span>商家 / 消費項目</span>
+            <input id="tx-merchant" type="text" class="text-input" placeholder="例如：7-ELEVEN、星巴克、便當" />
+          </label>
+        </div>
+
+        <!-- 消費分類快選 -->
+        <div class="field-label">
+          <span>分類</span>
+          <div id="tx-category-grid" class="category-grid"></div>
+        </div>
+
+        <!-- 記住自動分類規則選項 -->
+        <label class="remember-rule-check">
+          <input id="tx-remember-rule" type="checkbox" />
+          <span>記住此商家的自動分類規則（下次自動歸類）</span>
+        </label>
+
+        <!-- 支付方式 -->
+        <div class="field-label">
+          <span>支付方式</span>
+          <div id="tx-payment-pills" class="payment-pills"></div>
+        </div>
+
+        <!-- 日期與時間 -->
+        <div class="form-row-2">
+          <label class="field-label grow">
+            <span>日期</span>
+            <input id="tx-date" type="date" class="text-input" />
+          </label>
+          <label class="field-label">
+            <span>時間</span>
+            <input id="tx-time" type="time" class="text-input" />
+          </label>
+        </div>
+
+        <!-- 備註 -->
+        <label class="field-label">
+          <span>備註（選填）</span>
+          <input id="tx-note" type="text" class="text-input" placeholder="例如：與朋友聚餐、LINE POINTS 折抵" />
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btn-delete-tx" class="btn btn-danger-outline hidden">刪除</button>
+        <button type="button" id="btn-save-tx" class="btn btn-primary grow">儲存這筆記帳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LINE 訊息快速貼上解析彈窗 ==================== -->
+  <div id="line-paste-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="line-modal-title">
+    <div class="modal-sheet modal-sheet-compact">
+      <div class="sheet-handle"></div>
+      <div class="modal-header">
+        <h2 id="line-modal-title">貼上 LINE 錢包訊息記帳</h2>
+        <button type="button" id="btn-close-line-modal" class="close-x-btn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="card-subtitle" style="margin-bottom: 10px;">
+          直接長按複製「LINE 錢包」或銀行 LINE 通知訊息並貼到下方，系統會自動抓取商家、金額與 LINE POINTS 折抵！
+        </p>
+        <textarea id="line-paste-input" class="textarea-input" rows="5" placeholder="例如：&#10;付款完成&#10;商家名稱：全聯福利中心&#10;付款金額：NT$ 385&#10;使用LINE POINTS折抵：15點"></textarea>
+        <div id="line-parse-preview" class="parse-preview hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-read-clipboard" class="btn btn-secondary">從剪貼簿貼上</button>
+        <button type="button" id="btn-confirm-line-paste" class="btn btn-primary grow">解析並記帳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕提示 Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js?v=5"></script>
+</body>
+</html>

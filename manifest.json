@@ -1,0 +1,20 @@
+{
+  "name": "輕記帳 — 專屬 iPhone 自動記帳本",
+  "short_name": "輕記帳",
+  "description": "支援 Apple Pay 自動刷卡記帳、LINE 錢包訊息同步、零散現金紀錄與月度消費習慣分析",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf5fc",
+  "theme_color": "#a77de0",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
